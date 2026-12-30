@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Chodak Tezkor</title>
+  <meta name="theme-color" content="#B83B28" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: #f6f3f2; color: #222; padding-bottom: 76px; }
+    .header { background: #B83B28; color: #fff; padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 1000; }
+    .logo { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 16px; }
+    .logo-badge { width: 32px; height: 32px; border-radius: 50%; background: #f5b942; color: #B83B28; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 18px; }
+    .roles { display: flex; gap: 4px; background: rgba(0,0,0,0.2); padding: 3px; border-radius: 10px; }
+    .roles button { border: none; background: transparent; color: #fff; padding: 5px 8px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .roles button.active { background: #fff; color: #B83B28; }
+    .container { padding: 12px; max-width: 520px; margin: 0 auto; }
+    .banner { background: linear-gradient(135deg, #d8432e, #8f2315); color: #fff; border-radius: 16px; padding: 16px; margin-bottom: 12px; }
+    .banner span { background: #ffd24c; color: #222; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 99px; }
+    .banner h2 { margin-top: 8px; font-size: 20px; }
+    .banner p { font-size: 13px; opacity: 0.9; margin-top: 4px; }
+    .card { background: #fff; border-radius: 14px; padding: 12px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+    .card h3 { font-size: 15px; margin-bottom: 8px; }
+    #map { width: 100%; height: 220px; border-radius: 12px; margin-bottom: 8px; z-index: 1; }
+    .info-row { display: flex; justify-content: space-between; font-size: 13px; padding: 4px 0; }
+    .item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #eee; }
+    .item:last-child { border-bottom: none; }
+    .item-name { font-weight: 600; font-size: 14px; }
+    .item-price { font-size: 12px; color: #666; }
+    .btn { background: #B83B28; color: #fff; border: none; border-radius: 10px; padding: 8px 12px; font-weight: 700; cursor: pointer; font-size: 13px; }
+    .btn-full { width: 100%; padding: 12px; font-size: 15px; margin-top: 8px; }
+    .btn-green { background: #1e8e3e; }
+    .btn-blue { background: #1a73e8; }
+    .qty-box { display: flex; align-items: center; gap: 8px; }
+    .qty-btn { width: 28px; height: 28px; border-radius: 8px; border: 1px solid #ddd; background: #fff; font-weight: 700; font-size: 16px; }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; }
+    .b-new { background: #fff3cd; color: #856404; }
+    .b-ready { background: #d4edda; color: #155724; }
+    .b-go { background: #cce5ff; color: #004085; }
+    .toast { position: fixed; top: 68px; left: 50%; transform: translateX(-50%); background: #222; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 13px; z-index: 2000; display: none; box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+    .hidden { display: none; }
+    .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid #eee; display: flex; justify-content: space-around; padding: 10px 0; z-index: 1000; }
+    .bottom-nav div { font-size: 12px; font-weight: 600; color: #666; text-align: center; }
+    .bottom-nav div.active { color: #B83B28; }
+    input[type="tel"], input[type="text"] { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 10px; margin-top: 6px; font-size: 14px; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="logo">
+      <div class="logo-badge">C</div>
+      <span>Chodak Tezkor</span>
+    </div>
+    <div class="roles">
+      <button id="r-client" class="active" onclick="setRole('client')">Mijoz</button>
+      <button id="r-seller" onclick="setRole('seller')">Sotuvchi</button>
+      <button id="r-courier" onclick="setRole('courier')">Kuryer</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <div class="container">
+    <!-- Xarita (hamma rollar uchun) -->
+    <div class="card">
+      <h3>📍 Xarita va masofa (km)</h3>
+      <div id="map"></div>
+      <div class="info-row"><span>Masofa:</span><b id="distText">0.0 km</b></div>
+      <div class="info-row"><span>Yetkazib berish (5 000 + 3 000/km):</span><b id="delivText">5 000 so'm</b></div>
+      <p style="font-size:11px; color:#777; margin-top:4px;">Xaritada istalgan joyni bosib mijoz uyini belgilang.</p>
+    </div>
+
+    <!-- MIJOZ OYNASI -->
+    <div id="view-client">
+      <div class="banner">
+        <span>-20%</span>
+        <h2>Qarsildoq tovuq, issiq holida!</h2>
+        <p>Eshigingizgacha yetkazamiz, to'lov naqd.</p>
+      </div>
+
+      <div class="card">
+        <h3>🍔 Menyu</h3>
+        <div id="menuList"></div>
+      </div>
+
+      <div class="card">
+        <h3>🛒 Savatcha</h3>
+        <div id="cartList"><p style="font-size:13px; color:#777;">Savat hozircha bo'sh.</p></div>
+        <div class="info-row" style="margin-top:8px; border-top:1px solid #eee; padding-top:8px;">
+          <span>Taomlar:</span><b id="subTotal">0 so'm</b>
+        </div>
+        <div class="info-row">
+          <span>Yetkazish:</span><b id="cartDeliv">5 000 so'm</b>
+        </div>
+        <div class="info-row" style="font-size:16px;">
+          <span><b>Jami:</b></span><b id="grandTotal" style="color:#B83B28;">5 000 so'm</b>
+        </div>
+        <input type="text" id="custName" placeholder="Ismingiz (masalan: Ali)" />
+        <input type="tel" id="custPhone" placeholder="Telefon raqam (+998...)" />
+        <button class="btn btn-full" onclick="placeOrder()">Buyurtma berish</button>
+      </div>
+    </div>
+
+    <!-- SOTUVCHI OYNASI -->
+    <div id="view-seller" class="hidden">
+      <div class="card">
+        <h3>🔔 Sotuvchi paneli (Yangi buyurtmalar)</h3>
+        <div id="sellerOrders"><p style="font-size:13px; color:#777;">Hozircha buyurtma yo'q.</p></div>
+      </div>
+    </div>
+
+    <!-- KURYER OYNASI -->
+    <div id="view-courier" class="hidden">
+      <div class="card">
+        <h3>🛵 Kuryer paneli (Tayyor buyurtmalar)</h3>
+        <div id="courierOrders"><p style="font-size:13px; color:#777;">Tayyor buyurtmalar yo'q.</p></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-nav">
+    <div class="active" onclick="setRole('client')">🏠<br>Bosh sahifa</div>
+    <div onclick="setRole('seller')">🏪<br>Sotuvchi</div>
+    <div onclick="setRole('courier')">🛵<br>Kuryer</div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const SHOP_LOC = [40.9160, 71.2460]; // Chodak markazi
+    let clientLoc = [40.9235, 71.2540];
+    let distanceKm = 0;
+    let deliveryFee = 5000;
+
+    const menu = [
+      { id: 1, name: "Pirojniy (Shokoladli)", price: 18000 },
+      { id: 2, name: "Muzqaymoq (Mevali)", price: 15000 },
+      { id: 3, name: "Lavash (Standart)", price: 32000 },
+      { id: 4, name: "Xot-dog (Klassik)", price: 14000 },
+      { id: 5, name: "Qarsildoq tovuq (1 kg)", price: 65000 }
+    ];
+
+    let cart = {};
+    let orders = [];
+
+    function beep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = "sine"; o.frequency.value = 880;
+        o.connect(g); g.connect(ctx.destination);
+        o.start(); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.4);
+        o.stop(ctx.currentTime + 0.4);
+      } catch(e) {}
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.innerText = msg;
+      t.style.display = "block";
+      beep();
+      setTimeout(() => t.style.display = "none", 3000);
+    }
+
+    function fmt(n) { return n.toLocaleString("ru-RU") + " so'm"; }
+
+    // Xarita
+    const map = L.map("map").setView(SHOP_LOC, 14);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(map);
+    L.marker(SHOP_LOC).addTo(map).bindPopup("Chodak Tezkor (Do'kon)");
+    let clientMarker = L.marker(clientLoc, { draggable: true }).addTo(map).bindPopup("Mijoz uyi");
+    let routeLine = L.polyline([SHOP_LOC, clientLoc], { color: "#B83B28", weight: 4 }).addTo(map);
+
+    function calcDist(a, b) {
+      const R = 6371;
+      const dLat = (b[0] - a[0]) * Math.PI / 180;
+      const dLon = (b[1] - a[1]) * Math.PI / 180;
+      const x = Math.sin(dLat/2)**2 + Math.cos(a[0]*Math.PI/180)*Math.cos(b[0]*Math.PI/180)*Math.sin(dLon/2)**2;
+      return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+    }
+
+    function updateRoute() {
+      distanceKm = Math.max(0.2, +(calcDist(SHOP_LOC, clientLoc) * 1.25).toFixed(1));
+      deliveryFee = 5000 + Math.round(distanceKm * 3000);
+      clientMarker.setLatLng(clientLoc);
+      routeLine.setLatLngs([SHOP_LOC, clientLoc]);
+      document.getElementById("distText").innerText = distanceKm + " km";
+      document.getElementById("delivText").innerText = fmt(deliveryFee);
+      renderCart();
+    }
+
+    map.on("click", e => {
+      clientLoc = [e.latlng.lat, e.latlng.lng];
+      updateRoute();
+    });
+    clientMarker.on("dragend", () => {
+      const p = clientMarker.getLatLng();
+      clientLoc = [p.lat, p.lng];
+      updateRoute();
+    });
+
+    function renderMenu() {
+      const el = document.getElementById("menuList");
+      el.innerHTML = menu.map(m => {
+        const q = cart[m.id] || 0;
+        return `<div class="item">
+          <div>
+            <div class="item-name">${m.name}</div>
+            <div class="item-price">${fmt(m.price)}</div>
+          </div>
+          <div class="qty-box">
+            <button class="qty-btn" onclick="changeQty(${m.id}, -1)">-</button>
+            <b>${q}</b>
+            <button class="qty-btn" onclick="changeQty(${m.id}, 1)">+</button>
+          </div>
+        </div>`;
+      }).join("");
+    }
+
+    function changeQty(id, d) {
+      cart[id] = Math.max(0, (cart[id] || 0) + d);
+      if (cart[id] === 0) delete cart[id];
+      renderMenu();
+      renderCart();
+    }
+
+    function renderCart() {
+      const el = document.getElementById("cartList");
+      const ids = Object.keys(cart);
+      let sub = 0;
+      if (ids.length === 0) {
+        el.innerHTML = `<p style="font-size:13px; color:#777;">Savat hozircha bo'sh.</p>`;
+      } else {
+        el.innerHTML = ids.map(id => {
+          const m = menu.find(x => x.id == id);
+          const q = cart[id];
+          sub += m.price * q;
+          return `<div class="info-row"><span>${m.name} x ${q}</span><b>${fmt(m.price * q)}</b></div>`;
+        }).join("");
+      }
+      document.getElementById("subTotal").innerText = fmt(sub);
+      document.getElementById("cartDeliv").innerText = fmt(deliveryFee);
+      document.getElementById("grandTotal").innerText = fmt(sub + deliveryFee);
+    }
+
+    function placeOrder() {
+      const ids = Object.keys(cart);
+      if (ids.length === 0) return showToast("Avval savatga taom qo'shing!");
+      const name = document.getElementById("custName").value || "Mijoz";
+      const phone = document.getElementById("custPhone").value || "Ko'rsatilmagan";
+      let itemsText = ids.map(id => {
+        const m = menu.find(x => x.id == id);
+        return `${m.name} (${cart[id]} ta)`;
+      }).join(", ");
+      const sub = ids.reduce((s, id) => s + menu.find(x => x.id == id).price * cart[id], 0);
+      orders.unshift({
+        id: orders.length + 1,
+        name, phone, itemsText,
+        dist: distanceKm,
+        deliv: deliveryFee,
+        total: sub + deliveryFee,
+        status: "yangi",
+        loc: [...clientLoc]
+      });
+      cart = {};
+      renderMenu();
+      renderCart();
+      renderOrders();
+      showToast("🔔 Sotuvchiga yangi buyurtma yuborildi!");
+    }
+
+    function markReady(id) {
+      const o = orders.find(x => x.id === id);
+      if (o) o.status = "tayyor";
+      renderOrders();
+      showToast("🛵 Kuryerga signal yuborildi!");
+    }
+
+    function acceptOrder(id) {
+      const o = orders.find(x => x.id === id);
+      if (o) {
+        o.status = "kuryerda";
+        clientLoc = o.loc;
+        updateRoute();
+        map.fitBounds([SHOP_LOC, clientLoc], { padding: [30, 30] });
+      }
+      renderOrders();
+      showToast("Kuryer buyurtmani qabul qildi!");
+    }
+
+    function renderOrders() {
+      const sEl = document.getElementById("sellerOrders");
+      const cEl = document.getElementById("courierOrders");
+
+      sEl.innerHTML = orders.length ? orders.map(o => `
+        <div class="item" style="display:block;">
+          <div class="info-row"><b>#${o.id} — ${o.name} (${o.phone})</b><span class="badge ${o.status==='yangi'?'b-new':o.status==='tayyor'?'b-ready':'b-go'}">${o.status}</span></div>
+          <div style="font-size:13px; margin:4px 0;">${o.itemsText}</div>
+          <div class="info-row"><span>Masofa: ${o.dist} km</span><b>Jami: ${fmt(o.total)}</b></div>
+          ${o.status === 'yangi' ? `<button class="btn btn-green btn-full" onclick="markReady(${o.id})">✅ Tayyor (Kuryerga signal)</button>` : ''}
+        </div>
+      `).join("") : `<p style="font-size:13px; color:#777;">Hozircha buyurtma yo'q.</p>`;
+
+      const readyOrders = orders.filter(o => o.status === "tayyor" || o.status === "kuryerda");
+      cEl.innerHTML = readyOrders.length ? readyOrders.map(o => `
+        <div class="item" style="display:block;">
+          <div class="info-row"><b>#${o.id} — ${o.name}</b><span class="badge ${o.status==='tayyor'?'b-ready':'b-go'}">${o.status}</span></div>
+          <div style="font-size:13px; margin:4px 0;">Tel: ${o.phone} | Masofa: ${o.dist} km</div>
+          <div style="font-size:13px; margin-bottom:6px;">Yetkazish: <b>${fmt(o.deliv)}</b> | Jami naqd: <b>${fmt(o.total)}</b></div>
+          ${o.status === 'tayyor' ? `<button class="btn btn-blue btn-full" onclick="acceptOrder(${o.id})">🛵 Qabul qilish (Yo'lni ko'rish)</button>` : `<b style="color:#1a73e8; font-size:13px;">Yo'nalish xaritada ko'rsatildi!</b>`}
+        </div>
+      `).join("") : `<p style="font-size:13px; color:#777;">Tayyor buyurtmalar yo'q.</p>`;
+    }
+
+    function setRole(role) {
+      ["client", "seller", "courier"].forEach(r => {
+        document.getElementById("view-" + r).classList.toggle("hidden", r !== role);
+        document.getElementById("r-" + r).classList.toggle("active", r === role);
+      });
+      setTimeout(() => map.invalidateSize(), 150);
+    }
+
+    renderMenu();
+    updateRoute();
+  </script>
+</body>
+</html>
